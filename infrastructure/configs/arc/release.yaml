@@ -1,0 +1,81 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: homelab-runners
+  namespace: arc-runners
+spec:
+  dependsOn:
+    - name: arc-controller
+      namespace: arc-systems
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: arc-runners
+  values:
+    githubConfigUrl: https://github.com/dokokitsune/Homelab
+    githubConfigSecret: arc-github-credentials
+    runnerScaleSetName: homelab
+    minRunners: 0
+    maxRunners: 1
+    controllerServiceAccount:
+      namespace: arc-systems
+      name: arc-controller
+    listenerTemplate:
+      spec:
+        nodeSelector:
+          kubernetes.io/os: linux
+          kubernetes.io/arch: amd64
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          runAsGroup: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: listener
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                memory: 128Mi
+    # Shell and JavaScript actions run directly in the ephemeral runner pod.
+    # No Docker daemon, host socket, job containers, or Kubernetes runner hooks.
+    template:
+      metadata:
+        labels:
+          homelab/role: actions-runner
+      spec:
+        automountServiceAccountToken: false
+        nodeSelector:
+          kubernetes.io/os: linux
+          kubernetes.io/arch: amd64
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          fsGroup: 1001
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: runner
+            image: ghcr.io/actions/actions-runner:2.338.1
+            command: [/home/runner/run.sh]
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+                ephemeral-storage: 1Gi
+              limits:
+                cpu: "2"
+                memory: 2Gi
+                ephemeral-storage: 4Gi

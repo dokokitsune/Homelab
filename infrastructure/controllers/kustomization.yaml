@@ -13,3 +13,4 @@ resources:
   - ./cnpg
   - ./nfd
   - ./intel-device-plugins
+  - ./arc

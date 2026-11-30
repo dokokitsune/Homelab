@@ -157,6 +157,48 @@ kubectl get nodes -o 'custom-columns=NAME:.metadata.name,GPU:.status.allocatable
 kubectl exec -n immich deployment/immich-server -- ls -l /dev/dri
 ```
 
+### GitHub Actions runners
+
+Flux installs Actions Runner Controller (ARC) in `arc-systems` and a repository-scoped
+runner scale set in `arc-runners`. The controller watches only `arc-runners`.
+Workflows use `runs-on: homelab`; the scale set keeps zero idle runners and runs at
+most one job at a time. Each runner is ephemeral, with limits of two CPU cores,
+2 GiB memory, and 4 GiB ephemeral storage.
+
+The scale set uses a fine-grained PAT restricted to `dokokitsune/Homelab` with
+repository **Administration: Read and write** and **Metadata: Read-only** permissions.
+Store the PAT in a JSON secret named `homelab/arc` in AWS Secrets Manager (`us-west-2`)
+under the `github_token` key. Renew the PAT before its configured expiration.
+
+The existing `aws-secretmanager` ClusterSecretStore must be allowed to read that
+secret. External Secrets creates `arc-github-credentials` in `arc-runners`; no credentials
+belong in this repository. A missing secret prevents the scale set from registering.
+
+Runners execute shell and JavaScript actions directly; Docker actions, job/service
+containers, and Docker image builds are not enabled. They run without a mounted
+Kubernetes API token or privileged containers. Their NetworkPolicy allows cluster DNS
+and public IPv4 HTTP/HTTPS, while blocking private networks and inbound connections.
+The listener and controller retain their own API permissions outside this policy.
+
+The `Validate manifests` workflow uses GitHub-hosted runners for PRs and the homelab
+scale set for pushes to `main` or a manual run on `main`. It renders each Flux-managed
+Kustomize root and validates built-in Kubernetes schemas, reporting custom resources
+without schemas as skipped. It does not deploy; Flux reconciles merged changes.
+Use the homelab runner only for trusted workflows, and do not approve untrusted PR
+workflow changes that redirect jobs to `homelab`.
+
+After merge and Flux reconciliation, check:
+
+```sh
+kubectl get helmrelease,pods -n arc-systems
+kubectl get externalsecret,helmrelease,autoscalingrunnersets -n arc-runners
+kubectl get pods -n arc-runners
+```
+
+An idle scale set has a listener pod in `arc-systems` and no runner pods in
+`arc-runners`. Run `Validate manifests`
+manually on `main` to verify runner registration, tool downloads, and manifest checks.
+
 
 
 
