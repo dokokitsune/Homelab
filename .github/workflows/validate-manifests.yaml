@@ -1,0 +1,30 @@
+name: Validate manifests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manifest-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    # PR code runs on GitHub; only main can use the homelab runner.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'homelab' }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install validation tools
+        run: bash .github/scripts/install-validation-tools.sh
+      - name: Render and validate Kubernetes manifests
+        run: bash .github/scripts/validate-manifests.sh

@@ -6,3 +6,4 @@ resources:
   - ./cilium
   - ./gateways
   - ./democratic-csi
+  - ./arc
