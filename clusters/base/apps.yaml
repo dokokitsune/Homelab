@@ -13,4 +13,5 @@ spec:
     kind: GitRepository
     name: flux-system
   path: ./apps
-  prune: true
+  prune: false
+  deletionPolicy: Orphan
